@@ -1,15 +1,9 @@
 package io.github.huang404yan.platypus.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -42,7 +36,6 @@ import kotlin.math.sin
  * @param size 边长，卡片头部用 18dp。
  * @param onClick 点一下切换收藏。
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun PinMark(
     pinned: Boolean,
@@ -58,22 +51,8 @@ internal fun PinMark(
         pinned -> active
         else -> idle
     }
-    TooltipArea(
-        tooltip = {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.inverseSurface,
-                tonalElevation = 0.dp,
-            ) {
-                Text(
-                    if (pinned) strings[UiText.PIN_MARK_UNPIN_TIP] else strings[UiText.PIN_MARK_PIN_TIP],
-                    modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.inverseOnSurface,
-                )
-            }
-        },
-        delayMillis = 520,
+    HoverTip(
+        text = if (pinned) strings[UiText.PIN_MARK_UNPIN_TIP] else strings[UiText.PIN_MARK_PIN_TIP],
     ) {
         Canvas(
             Modifier

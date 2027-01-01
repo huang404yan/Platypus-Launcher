@@ -1,5 +1,6 @@
 package io.github.huang404yan.platypus.core.engine.ui
 
+import io.github.huang404yan.platypus.core.engine.i18n.UiStringsEnUs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -116,5 +117,11 @@ class AccessibleNamesTest {
         val text = AccessibleNames.progress("正在读存档目录")
         assertTrue(text.startsWith("正在读存档目录"), "先说在干什么：实际得到「" + text + "」")
         assertTrue(text.contains("进行中"), "再说它还在进行，念完不会让人以为已经结束")
+    }
+
+    @Test
+    fun infoHintNamesTheActionInBothLanguages() {
+        assertEquals("查看完整说明", AccessibleNames.infoHint())
+        assertEquals("Show full description", AccessibleNames.infoHint(UiStringsEnUs))
     }
 }

@@ -2371,16 +2371,10 @@ internal fun SettingCard(
     uiMode: UiMode = UiMode.FULL,
     content: @Composable () -> Unit,
 ) {
+    val strings = LocalUiStrings.current
     if (uiMode == UiMode.SIMPLE) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            if (hint.isNotBlank()) {
-                Text(
-                    hint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            HintedTitle(title, hint, strings)
             content()
         }
     } else {
@@ -2389,14 +2383,7 @@ internal fun SettingCard(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         ) {
             Column(Modifier.fillMaxWidth().padding(horizontal = Space.MD, vertical = Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                if (hint.isNotBlank()) {
-                    Text(
-                        hint,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                HintedTitle(title, hint, strings)
                 content()
             }
         }

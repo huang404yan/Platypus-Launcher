@@ -764,11 +764,10 @@ internal fun LaunchPage(
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(Space.MD),
         ) {
-        Text(strings[UiText.PAGE_LAUNCH], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        Text(
-            strings.androidLaunchHeaderNote,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.tertiary,
+        AndroidPageTitle(
+            title = strings[UiText.PAGE_LAUNCH],
+            description = strings.androidLaunchHeaderNote,
+            strings = strings,
         )
 
         if (newsSettingsLoaded && showNews) {

@@ -196,15 +196,13 @@ internal fun ExportPanel(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(strings[UiText.EXPORT_BACK]) }
-            Spacer(Modifier.width(Space.SM))
-            Text(strings[UiText.EXPORT_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        }
-        Text(
-            strings.exportIntro(instance.name),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        PageTitleBlock(
+            title = strings[UiText.EXPORT_TITLE],
+            description = strings.exportIntro(instance.name),
+            strings = strings,
+            leading = {
+                TextButton(onClick = onBack) { Text(strings[UiText.EXPORT_BACK]) }
+            },
         )
 
         ExportCard(strings[UiText.EXPORT_FORMAT_CARD], uiMode = uiMode) {

@@ -2,8 +2,6 @@ package io.github.huang404yan.platypus.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -30,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -1463,7 +1460,6 @@ private fun SetupNav(
 }
 
 /** 一个资源包 / 光影列表。空的就明说，别留一段空白让人以为没扫。 */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PackContentSection(
     title: String,
@@ -1508,23 +1504,9 @@ private fun PackContentSection(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val metaLine = strings.packMetaLine(formatBytes(entry.sizeBytes), entry.packFormat, entry.enabled)
-                    TooltipArea(
+                    HoverTip(
+                        text = entry.title + "\n" + metaLine,
                         modifier = Modifier.weight(1f),
-                        tooltip = {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.inverseSurface,
-                                tonalElevation = 0.dp,
-                            ) {
-                                Text(
-                                    text = entry.title + "\n" + metaLine,
-                                    modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.inverseOnSurface,
-                                )
-                            }
-                        },
-                        delayMillis = 520,
                     ) {
                     Column(verticalArrangement = Arrangement.spacedBy(Space.XS)) {
                         Text(
@@ -1558,7 +1540,6 @@ private fun PackContentSection(
 }
 
 @Composable
-@OptIn(ExperimentalFoundationApi::class)
 private fun JavaCard(
     required: Int,
     javaPath: String,
@@ -1601,23 +1582,7 @@ private fun JavaCard(
                         exact,
                         runtime.path,
                     )
-                    TooltipArea(
-                        tooltip = {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.inverseSurface,
-                                tonalElevation = 0.dp,
-                            ) {
-                                Text(
-                                    text = label,
-                                    modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.inverseOnSurface,
-                                )
-                            }
-                        },
-                        delayMillis = 520,
-                    ) {
+                    HoverTip(text = label) {
                     OutlinedButton(onClick = { onJavaPathChange(runtime.path) }, modifier = Modifier.fillMaxWidth()) {
                         Text(
                             label,

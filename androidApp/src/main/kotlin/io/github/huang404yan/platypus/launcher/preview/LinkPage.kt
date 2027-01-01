@@ -87,14 +87,11 @@ internal fun LinkPage() {
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-                Text(strings[UiText.ANDROID_TAB_LINK], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                Text(
-                    strings.androidLinkIntro,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            AndroidPageTitle(
+                title = strings[UiText.ANDROID_TAB_LINK],
+                description = strings.androidLinkIntro,
+                strings = strings,
+            )
         }
 
         item {

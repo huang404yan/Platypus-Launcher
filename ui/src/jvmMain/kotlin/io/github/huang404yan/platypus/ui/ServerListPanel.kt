@@ -116,22 +116,16 @@ internal fun ServerListPanel(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(strings[UiText.SAVES_BACK_TO_DETAIL]) }
-            Spacer(Modifier.width(Space.SM))
-            Text(
-                strings[UiText.SLIST_TITLE],
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-        Text(
-            strings.serverListTargetNote(
+        PageTitleBlock(
+            title = strings[UiText.SLIST_TITLE],
+            description = strings.serverListTargetNote(
                 gameDir.child(ServerListFile.FILE_NAME).text,
                 ServerListFile.BACKUP_NAME,
             ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            strings = strings,
+            leading = {
+                TextButton(onClick = onBack) { Text(strings[UiText.SAVES_BACK_TO_DETAIL]) }
+            },
         )
 
         ServerListCard(strings[UiText.SLIST_CARD_TITLE]) {

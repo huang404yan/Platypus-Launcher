@@ -15,8 +15,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -1210,7 +1208,6 @@ fun App(
  * 竖排侧栏要吃掉 180~220dp 的宽度，还把「同一件事的入口」摊成好几个一级项。
  */
 @Composable
-@OptIn(ExperimentalFoundationApi::class)
 private fun TopBar(
     current: Page,
     onSelect: (Page) -> Unit,
@@ -1257,7 +1254,7 @@ private fun TopBar(
                 Box(Modifier.padding(horizontal = Space.SM, vertical = Space.XS), contentAlignment = Alignment.Center) {
                     BrandMark(24.dp)
                 }
-            } else TopBarHint(AccessibleNames.brandToggle(brandOpen, strings)) {
+            } else HoverTip(text = AccessibleNames.brandToggle(brandOpen, strings)) {
             Row(
                 Modifier
                     .clickable { onBrandOpenChange(!brandOpen) }
@@ -1313,22 +1310,8 @@ private fun TopBar(
                     Page.entries.forEach { item ->
                     // 悬停给一句「这项叫什么 + 快捷键」：文字藏起来时只看图标认不全，
                     // 而快捷键不写出来，没人会知道它存在。
-                    TooltipArea(
-                        tooltip = {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.inverseSurface,
-                                tonalElevation = 0.dp,
-                            ) {
-                                Text(
-                                    strings.pageName(item) + "  ·  " + pageShortcut(item),
-                                    modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.inverseOnSurface,
-                                )
-                            }
-                        },
-                        delayMillis = 520,
+                    HoverTip(
+                        text = strings.pageName(item) + "  ·  " + pageShortcut(item),
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     ) {
                         TopTab(
@@ -1374,23 +1357,7 @@ private fun TopBar(
             // 但又在同一端 —— 五个一级项占满中间，右边这一串是「随时能用的小工具」。
             // 悬停说明里写上 Ctrl+F：不写出来没人知道有这个键。
             Spacer(Modifier.width(if (compact) Space.XS else Space.SM))
-            TooltipArea(
-                tooltip = {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.inverseSurface,
-                        tonalElevation = 0.dp,
-                    ) {
-                        Text(
-                            strings[UiText.APP_SEARCH_TOOLTIP],
-                            modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.inverseOnSurface,
-                        )
-                    }
-                },
-                delayMillis = 520,
-            ) {
+            HoverTip(text = strings[UiText.APP_SEARCH_TOOLTIP]) {
                 Box(
                     Modifier
                         .clickable(onClick = onOpenSearch)
@@ -1408,7 +1375,7 @@ private fun TopBar(
             // 不是某一页的内容，塞进任何一项下面都属于找错地方。
             if (!tight) {
             Spacer(Modifier.width(if (compact) Space.XS else Space.SM))
-            TopBarHint(AccessibleNames.labelToggle(showLabels, strings)) {
+            HoverTip(text = AccessibleNames.labelToggle(showLabels, strings)) {
                 Box(
                     Modifier
                         .clickable { onShowLabelsChange(!showLabels) }
@@ -1432,7 +1399,7 @@ private fun TopBar(
                 Box(Modifier.padding(horizontal = Space.SM, vertical = Space.XS), contentAlignment = Alignment.Center) {
                     VersionDot(18.dp)
                 }
-            } else TopBarHint(AccessibleNames.versionToggle(versionOpen, strings)) {
+            } else HoverTip(text = AccessibleNames.versionToggle(versionOpen, strings)) {
                 Box(
                     Modifier
                         .clickable { onVersionOpenChange(!versionOpen) }
@@ -1454,28 +1421,6 @@ private fun TopBar(
             }
         }
     }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun TopBarHint(text: String, content: @Composable () -> Unit) {
-    TooltipArea(
-        tooltip = {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.inverseSurface,
-                tonalElevation = 0.dp,
-            ) {
-                Text(
-                    text,
-                    modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.inverseOnSurface,
-                )
-            }
-        },
-        delayMillis = 520,
-    ) { content() }
 }
 
 /**
@@ -1567,7 +1512,6 @@ private fun TopTab(
  * 数字要一直在，用户才会意识到「原来还能再开一个」。
  */
 @Composable
-@OptIn(ExperimentalFoundationApi::class)
 private fun IdentityPill(
     text: String,
     detail: String,
@@ -1617,23 +1561,7 @@ private fun IdentityPill(
     }
     // 名字被省略号截断时，悬停要看得到完整名字；详情（服务器/UUID）有就一起显示。
     val tip = if (detail.isBlank()) text else text + "\n" + detail
-    TooltipArea(
-        tooltip = {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.inverseSurface,
-                tonalElevation = 0.dp,
-            ) {
-                Text(
-                    text = tip,
-                    modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.inverseOnSurface,
-                )
-            }
-        },
-        delayMillis = 520,
-    ) { content() }
+    HoverTip(tip) { content() }
 }
 
 @Composable

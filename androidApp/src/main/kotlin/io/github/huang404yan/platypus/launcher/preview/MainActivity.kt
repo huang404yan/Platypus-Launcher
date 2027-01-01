@@ -1049,11 +1049,10 @@ private fun InstancePage() {
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
-        Text(strings[UiText.ANDROID_TAB_INSTANCE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        Text(
-            strings.androidInstanceHeaderNote,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        AndroidPageTitle(
+            title = strings[UiText.ANDROID_TAB_INSTANCE],
+            description = strings.androidInstanceHeaderNote,
+            strings = strings,
         )
 
         if (!granted) {

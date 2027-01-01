@@ -3979,4 +3979,8 @@ enum class UiText {
     GUIDE_ACTION_DOWNLOAD,
     INSTANCE_CARD_DIRECT_LAUNCH,
     INSTANCE_CARD_SAVE_LOCAL,
+    /** 说明弹层的标题（点 ⓘ 打开全文）。 */
+    HINT_TITLE,
+    /** 读屏念的 ⓘ 入口名；界面上只画图标。 */
+    HINT_SHOW_FULL,
 }

@@ -1035,26 +1035,12 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),
                 verticalArrangement = Arrangement.spacedBy(Space.MD),
             ) {
-                // 标题一行、简介另起一行占满宽，800dp 英文副标题不再被标题挤成两行截断。
-                Column(
-                    Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(Space.XS),
-                ) {
-                    Text(
-                        strings[UiText.DOWNLOADS_TITLE],
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        strings[UiText.DOWNLOADS_SUBTITLE_HEAD] + (if (strings === UiStringsEnUs) " " else "") +
-                            strings[UiText.DOWNLOADS_SUBTITLE_TAIL],
-                        modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                PageTitleBlock(
+                    title = strings[UiText.DOWNLOADS_TITLE],
+                    description = strings[UiText.DOWNLOADS_SUBTITLE_HEAD] + (if (strings === UiStringsEnUs) " " else "") +
+                        strings[UiText.DOWNLOADS_SUBTITLE_TAIL],
+                    strings = strings,
+                )
 
 
 

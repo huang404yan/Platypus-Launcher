@@ -1066,18 +1066,13 @@ var query by rememberSaveable { mutableStateOf("") }
     ) {
         // 这个页面现在是启动页压上来的副页面（PCL 的「版本选择」），
         // 所以第一行是返回而不是标题 —— 用户是从哪儿进来的要能原路回去。
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.MD),
-        ) {
-            OutlinedButton(onClick = onBack, enabled = !busy) { Text(strings[UiText.INSTANCE_BACK]) }
-            Text(strings[UiText.INSTANCE_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        }
-        Text(
-            strings[UiText.INSTANCE_INTRO],
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        PageTitleBlock(
+            title = strings[UiText.INSTANCE_TITLE],
+            description = strings[UiText.INSTANCE_INTRO],
+            strings = strings,
+            leading = {
+                OutlinedButton(onClick = onBack, enabled = !busy) { Text(strings[UiText.INSTANCE_BACK]) }
+            },
         )
 
         OutlinedTextField(

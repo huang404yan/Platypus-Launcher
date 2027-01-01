@@ -236,18 +236,11 @@ internal fun ServerPage() {
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-                Text(
-                    strings[UiText.SERVER_TITLE],
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    strings.androidServerSubtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            AndroidPageTitle(
+                title = strings[UiText.SERVER_TITLE],
+                description = strings.androidServerSubtitle,
+                strings = strings,
+            )
         }
 
         item { ServerStatusCard(running, state.failed, state.message, state.progress) }

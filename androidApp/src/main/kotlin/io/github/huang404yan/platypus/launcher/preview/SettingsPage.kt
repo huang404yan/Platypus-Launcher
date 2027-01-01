@@ -287,11 +287,10 @@ internal fun SettingsPage(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
-        Text(strings[UiText.SETTINGS_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        Text(
-            strings.androidSettingsIntro,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        AndroidPageTitle(
+            title = strings[UiText.SETTINGS_TITLE],
+            description = strings.androidSettingsIntro,
+            strings = strings,
         )
         if (status.isNotBlank()) {
             Text(status, style = MaterialTheme.typography.bodySmall)

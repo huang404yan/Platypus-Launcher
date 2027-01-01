@@ -731,18 +731,11 @@ internal fun ModsPage() {
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.SM)) {
-                Text(
-                    strings[UiText.MODS_TITLE],
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    strings.androidModsPageHint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            AndroidPageTitle(
+                title = strings[UiText.MODS_TITLE],
+                description = strings.androidModsPageHint,
+                strings = strings,
+            )
         }
 
         if (!granted) {
@@ -1580,7 +1573,6 @@ private fun ConflictCard(
 @Composable
 private fun SearchResultRow(project: ModProject, busy: Boolean, onInstall: () -> Unit) {
     val strings = LocalUiStrings.current
-    var descExpanded by remember { mutableStateOf(false) }
     Card {
         Column(Modifier.fillMaxWidth().padding(Space.MD), verticalArrangement = Arrangement.spacedBy(Space.XS)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
@@ -1590,16 +1582,19 @@ private fun SearchResultRow(project: ModProject, busy: Boolean, onInstall: () ->
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (isLongHint(project.description)) {
+                    InfoHint(project.description, strings = strings)
+                }
             }
-            // 点简介展开/收起，长简介不再只能看前两行。
-            Text(
-                project.description,
-                modifier = Modifier.touchTargetClickable { descExpanded = !descExpanded },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = if (descExpanded) Int.MAX_VALUE else 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            // 简介按 R5 分级：短说明常驻；长说明收进标题行尾 ⓘ，点击看全文（原 A-11）。
+            if (project.description.isNotBlank() && !isLongHint(project.description)) {
+                Text(
+                    project.description,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
                 Text(
                     project.slug,

@@ -8465,6 +8465,8 @@ object UiStringsZhCn : UiStrings {
         UiText.GUIDE_ACTION_DOWNLOAD -> "去下载游戏版本"
         UiText.INSTANCE_CARD_DIRECT_LAUNCH -> "直接调用"
         UiText.INSTANCE_CARD_SAVE_LOCAL -> "存到本启动器"
+        UiText.HINT_TITLE -> "说明"
+        UiText.HINT_SHOW_FULL -> "查看完整说明"
     }
 
     override fun goTo(where: String): String = "去「" + where + "」"
@@ -16702,6 +16704,8 @@ object UiStringsEnUs : UiStrings {
         UiText.GUIDE_ACTION_DOWNLOAD -> "Download a game version"
         UiText.INSTANCE_CARD_DIRECT_LAUNCH -> "Launch directly"
         UiText.INSTANCE_CARD_SAVE_LOCAL -> "Save to this launcher"
+        UiText.HINT_TITLE -> "Details"
+        UiText.HINT_SHOW_FULL -> "Show full description"
     }
 
     override fun goTo(where: String): String = "Go to “" + where + "”"

@@ -1,15 +1,9 @@
 package io.github.huang404yan.platypus.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -40,7 +34,6 @@ import io.github.huang404yan.platypus.core.engine.ui.AccessibleNames
  * @param size 边长，卡片头部用 18dp，详情页标题旁也用 18dp。
  * @param onClick 点一下切换。
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun LockMark(
     locked: Boolean,
@@ -56,26 +49,12 @@ internal fun LockMark(
         locked -> active
         else -> idle
     }
-    TooltipArea(
-        tooltip = {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.inverseSurface,
-                tonalElevation = 0.dp,
-            ) {
-                Text(
-                    if (locked) {
-                        strings[UiText.LOCK_MARK_UNLOCK_TIP]
-                    } else {
-                        strings[UiText.LOCK_MARK_LOCK_TIP]
-                    },
-                    modifier = Modifier.padding(horizontal = Space.SM, vertical = Space.XS),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.inverseOnSurface,
-                )
-            }
+    HoverTip(
+        text = if (locked) {
+            strings[UiText.LOCK_MARK_UNLOCK_TIP]
+        } else {
+            strings[UiText.LOCK_MARK_LOCK_TIP]
         },
-        delayMillis = 520,
     ) {
         Canvas(
             Modifier

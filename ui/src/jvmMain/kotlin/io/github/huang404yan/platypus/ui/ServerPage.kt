@@ -312,24 +312,11 @@ var versionScope by rememberSaveable(stateSaver = VersionScopeSaver) { mutableSt
         Modifier.widthIn(max = PAGE_MAX_WIDTH).fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
-        Column(
-            Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(Space.XS),
-        ) {
-            Text(
-                strings[UiText.SERVER_TITLE],
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                strings[UiText.SERVER_SUBTITLE],
-                modifier = Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        PageTitleBlock(
+            title = strings[UiText.SERVER_TITLE],
+            description = strings[UiText.SERVER_SUBTITLE],
+            strings = strings,
+        )
 
         ServerStatusBanner(state.phase, state.progress, state.message)
 

@@ -1494,15 +1494,10 @@ fun LaunchPage(
                 mod.fillMaxHeight().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(Space.LG),
             ) {
-            Text(
-                strings[UiText.PAGE_LAUNCH],
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                strings[UiText.LAUNCH_INTRO],
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            PageTitleBlock(
+                title = strings[UiText.PAGE_LAUNCH],
+                description = strings[UiText.LAUNCH_INTRO],
+                strings = strings,
             )
 
             // 实例卡片网格。

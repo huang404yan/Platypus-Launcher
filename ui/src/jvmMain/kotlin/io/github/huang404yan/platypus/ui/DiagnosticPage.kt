@@ -274,11 +274,10 @@ fun DiagnosticPage(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Space.MD),
     ) {
-        Text(strings[UiText.DIAG_TITLE], style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        Text(
-            strings[UiText.DIAG_INTRO],
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        PageTitleBlock(
+            title = strings[UiText.DIAG_TITLE],
+            description = strings[UiText.DIAG_INTRO],
+            strings = strings,
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(Space.SM)) {
