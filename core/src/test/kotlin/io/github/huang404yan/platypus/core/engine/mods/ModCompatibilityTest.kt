@@ -449,6 +449,41 @@ class ModCompatibilityTest {
     }
 
     @Test
+    fun `scanDisabled 只列停用文件且停用包的元数据读得出`() {
+        val dir = newModsDir("scan-disabled")
+        writeJar(File(dir, "sodium-0.5.13.jar"), "fabric.mod.json" to fabricJson("sodium", "0.5.13", "Sodium"))
+        writeJar(File(dir, "iris-1.8.0.jar"), "fabric.mod.json" to fabricJson("iris", "1.8.0", "Iris"))
+        writeJar(File(dir, "sodium-1.0.0.jar.disabled"), "fabric.mod.json" to fabricJson("sodium", "1.0.0", "Sodium Old"))
+        writeJar(File(dir, "lithium-0.4.2.jar.bak"), "fabric.mod.json" to fabricJson("lithium", "0.4.2", "Lithium Old"))
+        writeJar(File(dir, "phosphor-1.0.0.disabled"), "fabric.mod.json" to fabricJson("phosphor", "1.0.0"))
+
+        val enabled = ModCompatibility.scan(dir.toFsPath())
+        assertEquals(listOf("iris-1.8.0.jar", "sodium-0.5.13.jar"), enabled.map { it.file })
+
+        val disabled = ModCompatibility.scanDisabled(dir.toFsPath())
+        assertEquals(
+            listOf("lithium-0.4.2.jar.bak", "phosphor-1.0.0.disabled", "sodium-1.0.0.jar.disabled"),
+            disabled.map { it.file },
+        )
+        assertEquals("lithium", disabled[0].modId)
+        assertEquals("Lithium Old", disabled[0].title)
+        assertEquals("phosphor", disabled[1].modId)
+        assertEquals("sodium", disabled[2].modId)
+        assertEquals("Sodium Old", disabled[2].title)
+    }
+
+    @Test
+    fun `readMetadata 不认停用名 readDisabledMetadata 不认启用的 jar`() {
+        val dir = newModsDir("read-guard")
+        writeJar(File(dir, "sodium-1.0.0.jar.disabled"), "fabric.mod.json" to fabricJson("sodium", "1.0.0"))
+        writeJar(File(dir, "iris-1.8.0.jar"), "fabric.mod.json" to fabricJson("iris", "1.8.0"))
+
+        assertNull(ModCompatibility.readMetadata(File(dir, "sodium-1.0.0.jar.disabled").toFsPath()))
+        assertNull(ModCompatibility.readDisabledMetadata(File(dir, "iris-1.8.0.jar").toFsPath()))
+        assertNotNull(ModCompatibility.readDisabledMetadata(File(dir, "sodium-1.0.0.jar.disabled").toFsPath()))
+    }
+
+    @Test
     fun `check 报告缺前置与版本不匹配且不误报未知范围`() {
         val dir = newModsDir("check-issues")
         writeJar(

@@ -108,6 +108,7 @@ import io.github.huang404yan.platypus.core.engine.loader.LoaderSupport
 import io.github.huang404yan.platypus.core.engine.mods.ModCompatibility
 import io.github.huang404yan.platypus.core.engine.mods.ModCompatibilityIssue
 import io.github.huang404yan.platypus.core.engine.mods.ModCompatibilityIssueKind
+import io.github.huang404yan.platypus.core.engine.mods.ModDependencyEnable
 import io.github.huang404yan.platypus.core.engine.mods.ModFileOps
 import io.github.huang404yan.platypus.core.engine.mods.ModQuickFix
 import io.github.huang404yan.platypus.core.engine.mods.ModScanner
@@ -334,6 +335,9 @@ fun LaunchPage(
     var fixingMissingDeps by remember { mutableStateOf(false) }
     var missingFixStatus by remember { mutableStateOf("") }
     var missingFixFailed by remember { mutableStateOf(false) }
+    // 缺前置那条里「其实装着只是被停用了」的项（dependencyId → 启用哪个文件）。
+    // 算它要扫 mods 目录，放 IO 线程；弹窗里按它决定那颗按钮是「启用它」还是「补装前置」。
+    var missingEnableOptions by remember { mutableStateOf<Map<String, ModDependencyEnable>>(emptyMap()) }
 
     val logs = remember { mutableStateListOf<String>() }
     val buffer = remember { LogBuffer() }
@@ -1185,6 +1189,63 @@ fun LaunchPage(
     }
 
     /**
+     * 启动前兼容性弹窗里的「启用它」：前置其实装在 mods 里只是被停用了，
+     * 改回 .jar 再重查兼容性；全部解决就接着启动，还剩问题就留在弹窗里如实显示。
+     */
+    suspend fun enableDisabledDependency(fileName: String) {
+        val target = pendingLaunchInstance ?: return
+        val java = pendingLaunchJava
+        if (fixingMissingDeps) return
+        if (fileName.isBlank()) return
+        fixingMissingDeps = true
+        missingFixFailed = false
+        try {
+            val modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir)
+            val result = withContext(Dispatchers.IO) {
+                ModQuickFix.enableDisabled(modsDir, fileName, strings)
+            }
+            when (result) {
+                is Outcome.Ok -> {
+                    val checked = withContext(Dispatchers.IO) {
+                        runCancellableCatching { ModCompatibility.check(modsDir) }
+                    }
+                    val report = checked.getOrNull()
+                    if (report == null) {
+                        val error = checked.exceptionOrNull()
+                        missingFixFailed = true
+                        missingFixStatus = strings.modLaunchCheckFailed(error?.message ?: error?.toString().orEmpty())
+                        return
+                    }
+                    pendingLaunchIssues = report.issues
+                    missingFixStatus = ""
+                    if (report.issues.isEmpty()) {
+                        pendingLaunchIssues = emptyList()
+                        pendingLaunchInstance = null
+                        pendingLaunchJava = null
+                        missingFixFailed = false
+                        launchCancelRequested = false
+                        startLaunch(target, java)
+                    }
+                }
+                is Outcome.Failed -> {
+                    missingFixFailed = true
+                    missingFixStatus = describeFailure(result.reason.message, result.reason.hint)
+                }
+                Outcome.Cancelled -> {
+                    missingFixStatus = strings[UiText.MOD_INSTALL_CANCELLED]
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            missingFixFailed = true
+            missingFixStatus = describeFailure(e.message ?: e.toString(), null)
+        } finally {
+            fixingMissingDeps = false
+        }
+    }
+
+    /**
      * 结束某个实例的游戏。
      *
      * 默认结束当前选中那一版；卡片上没给 key 时，退回「这一页最近起的那一个」（handle）。
@@ -1924,6 +1985,21 @@ fun LaunchPage(
             rightBody(Modifier.fillMaxHeight().padding(Space.MD))
         }
     }
+        // 弹窗里每条缺前置先问一遍禁用清单：前置只是被停用时按钮换成「启用它」。
+        // 扫 mods 目录是 IO，放协程里算；问题列表一变（装完/启用完）就重算，按钮跟着换。
+        LaunchedEffect(pendingLaunchIssues) {
+            val target = pendingLaunchInstance
+            missingEnableOptions = if (target == null || pendingLaunchIssues.isEmpty()) {
+                emptyMap()
+            } else {
+                withContext(Dispatchers.IO) {
+                    val modsDir = ModScanner.modsDir(InstanceLayouts.of(target).gameDir)
+                    pendingLaunchIssues.mapNotNull { issue ->
+                        ModQuickFix.enableOptionFor(modsDir, issue)?.let { issue.dependencyId.lowercase() to it }
+                    }.toMap()
+                }
+            }
+        }
         if (pendingLaunchIssues.isNotEmpty()) {
             AlertDialog(
                 onDismissRequest = {
@@ -1949,12 +2025,26 @@ fun LaunchPage(
                                     modifier = Modifier.weight(1f),
                                 )
                                 if (issue.kind == ModCompatibilityIssueKind.MISSING_DEPENDENCY) {
+                                    val enable = missingEnableOptions[issue.dependencyId.lowercase()]
                                     TextButton(
                                         onClick = {
-                                            scope.launch { installMissingDependencies(listOf(issue.dependencyId)) }
+                                            scope.launch {
+                                                if (enable != null) {
+                                                    enableDisabledDependency(enable.fileName)
+                                                } else {
+                                                    installMissingDependencies(listOf(issue.dependencyId))
+                                                }
+                                            }
                                         },
                                         enabled = !fixingMissingDeps,
-                                    ) { Text(strings[UiText.MOD_LAUNCH_INSTALL_MISSING]) }
+                                    ) {
+                                        Text(
+                                            strings[
+                                                if (enable != null) UiText.MOD_LAUNCH_ENABLE_MISSING
+                                                else UiText.MOD_LAUNCH_INSTALL_MISSING
+                                            ],
+                                        )
+                                    }
                                 }
                             }
                         }

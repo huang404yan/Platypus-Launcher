@@ -18,6 +18,12 @@ data class ModConflictDisableOption(
     val title: String,
 )
 
+/** 缺前置那一项对应的「已装但停用」的前置：只带启用哪个文件与它在按钮上叫什么。 */
+data class ModDependencyEnable(
+    val fileName: String,
+    val title: String,
+)
+
 /** 缺前置一键补装的结果：求解计划、没排进来的项，以及真正走过安装流程后的成败明细。 */
 data class MissingDependenciesFix(
     val plan: DependencyPlan,
@@ -70,6 +76,29 @@ object ModQuickFix {
         option: ModConflictDisableOption,
         strings: UiStrings = UiStringsZhCn,
     ): Outcome<FsPath> = ModFileOps.setEnabled(modsDir, option.fileName, false, strings)
+
+    /**
+     * 这条缺前置在禁用清单里的现成文件。
+     *
+     * 前置其实装在 mods 目录里、只是被停用了（x.jar.disabled 这类名字）时，该「一键启用」
+     * 而不是重新下载。找不到（确实没装）返回 null，界面走补装前置那条路。
+     * 只认 modId 与 dependencyId 忽略大小写的精确命中：拿文件名猜匹配会认错。
+     */
+    fun enableOptionFor(modsDir: FsPath, issue: ModCompatibilityIssue): ModDependencyEnable? {
+        if (issue.kind != ModCompatibilityIssueKind.MISSING_DEPENDENCY) return null
+        val id = issue.dependencyId.trim()
+        if (id.isEmpty()) return null
+        return ModCompatibility.scanDisabled(modsDir)
+            .firstOrNull { it.modId.equals(id, ignoreCase = true) }
+            ?.let { ModDependencyEnable(fileName = it.file, title = it.title.ifBlank { it.file }) }
+    }
+
+    /** 启用被停用的前置：沿用 ModFileOps 的改名规则，改回 .jar 就会被加载。 */
+    fun enableDisabled(
+        modsDir: FsPath,
+        fileName: String,
+        strings: UiStrings = UiStringsZhCn,
+    ): Outcome<FsPath> = ModFileOps.setEnabled(modsDir, fileName, true, strings)
 
     /** 把一次补装结果说成一句完整的话：装上的、没装上的、跳过的分别列出来，两端共用同一套措辞。 */
     fun describeFix(fix: MissingDependenciesFix, strings: UiStrings = UiStringsZhCn): String {

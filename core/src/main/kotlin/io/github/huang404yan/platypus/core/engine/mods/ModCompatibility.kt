@@ -138,8 +138,31 @@ object ModCompatibility {
             .sortedBy { it.name.lowercase() }
             .mapNotNull { readMetadata(it) }
 
+    /**
+     * 列出 mods 目录下被停用的 jar 及其元数据。
+     *
+     * [scan] 只认启用的 .jar，停用的（x.jar.disabled 等尾巴，见 [ModFileOps.isDisabledName]）
+     * 读不到 —— 但「缺前置」其实常常只是前置被停用了，界面要能认出这种情况给「一键启用」。
+     * 与 [scan] 同样只读：读不了的包跳过。
+     */
+    fun scanDisabled(modsDir: FsPath): List<InstalledModMetadata> =
+        LocalFiles.childrenOrEmpty(modsDir)
+            .filter { LocalFiles.isFile(it) && ModFileOps.isDisabledName(it.name) }
+            .sortedBy { it.name.lowercase() }
+            .mapNotNull { readDisabledMetadata(it) }
+
     fun readMetadata(file: FsPath): InstalledModMetadata? {
         if (!LocalFiles.isFile(file) || !file.name.endsWith(".jar", ignoreCase = true)) return null
+        return readZipMetadata(file)
+    }
+
+    /** 停用文件的元数据。文件名不带 .jar 尾巴，[readMetadata] 认不出，走这里。 */
+    internal fun readDisabledMetadata(file: FsPath): InstalledModMetadata? {
+        if (!LocalFiles.isFile(file) || !ModFileOps.isDisabledName(file.name)) return null
+        return readZipMetadata(file)
+    }
+
+    private fun readZipMetadata(file: FsPath): InstalledModMetadata? {
         val zip = LocalFiles.openZipReader(file) ?: return null
         return runCatching {
             zip.use { reader ->

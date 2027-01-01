@@ -27,11 +27,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -222,6 +225,80 @@ class ModQuickFixTest {
         val disabled = File(dir, "embeddium.jar.disabled")
         assertTrue(disabled.isFile, "应改名为 .jar.disabled")
         assertEquals("原始字节", disabled.readText(), "内容不能变")
+    }
+
+    /** 造一个带 fabric.mod.json 的真 zip：enableOptionFor 要从里面读元数据，普通文本文件读不出。 */
+    private fun writeJar(file: File, vararg entries: Pair<String, String>): File {
+        file.parentFile?.mkdirs()
+        ZipOutputStream(file.outputStream()).use { zip ->
+            entries.forEach { (name, text) ->
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(text.toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+            }
+        }
+        return file
+    }
+
+    private fun fabricJson(id: String, name: String? = null): String =
+        buildString {
+            append("{\"schemaVersion\":1,\"id\":\"")
+            append(id)
+            append("\"")
+            if (name != null) {
+                append(",\"name\":\"")
+                append(name)
+                append("\"")
+            }
+            append("}")
+        }
+
+    private fun missingDependencyIssue(dependencyId: String) = ModCompatibilityIssue(
+        kind = ModCompatibilityIssueKind.MISSING_DEPENDENCY,
+        requiredByModId = "iris",
+        requiredByTitle = "Iris",
+        requiredByFile = "iris-1.8.0.jar",
+        dependencyId = dependencyId,
+        requiredRange = ">=0.5.0",
+    )
+
+    @Test
+    fun `enableOptionFor 命中停用的前置并忽略依赖 id 大小写`() {
+        val modsDir = File(root, "mods-hit").apply { mkdirs() }
+        writeJar(File(modsDir, "sodium-0.5.13.jar.disabled"), "fabric.mod.json" to fabricJson("sodium", "Sodium"))
+
+        val option = ModQuickFix.enableOptionFor(modsDir.toFsPath(), missingDependencyIssue("Sodium"))
+
+        assertNotNull(option, "前置只是被停用了，应给出「启用它」选项")
+        assertEquals("sodium-0.5.13.jar.disabled", option.fileName)
+        assertEquals("Sodium", option.title)
+    }
+
+    @Test
+    fun `enableOptionFor 真没装或版本不匹配时返回 null`() {
+        val modsDir = File(root, "mods-miss").apply { mkdirs() }
+        writeJar(File(modsDir, "sodium-0.5.13.jar.disabled"), "fabric.mod.json" to fabricJson("sodium", "Sodium"))
+
+        assertNull(ModQuickFix.enableOptionFor(modsDir.toFsPath(), missingDependencyIssue("not-installed")))
+
+        val mismatch = missingDependencyIssue("sodium").copy(
+            kind = ModCompatibilityIssueKind.VERSION_MISMATCH,
+            installedVersion = "0.4.0",
+        )
+        assertNull(ModQuickFix.enableOptionFor(modsDir.toFsPath(), mismatch))
+    }
+
+    @Test
+    fun `enableDisabled 把停用的前置改回 jar 且 scan 能看到它`() {
+        val modsDir = File(root, "mods-enable").apply { mkdirs() }
+        val disabled = writeJar(File(modsDir, "sodium-0.5.13.jar.disabled"), "fabric.mod.json" to fabricJson("sodium", "Sodium"))
+
+        val done = ModQuickFix.enableDisabled(modsDir.toFsPath(), "sodium-0.5.13.jar.disabled", UiStringsZhCn)
+
+        assertTrue(done is Outcome.Ok, "启用失败：$done")
+        assertTrue(File(modsDir, "sodium-0.5.13.jar").isFile, "启用后 .jar 要在原位")
+        assertFalse(disabled.isFile, "停用名不该再留着")
+        assertTrue(ModCompatibility.scan(modsDir.toFsPath()).any { it.modId == "sodium" }, "启用后 scan 要认得出它")
     }
 
     @Test
