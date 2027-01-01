@@ -56,11 +56,15 @@ class InstanceRepairTest {
     private fun manifest(vararg entries: Pair<String, String>): VersionManifest =
         VersionManifest(versions = entries.map { ManifestVersion(id = it.first, type = "release", url = it.second) })
 
-    private class LocalServer(private val routesFor: (String) -> Map<String, ByteArray>) : AutoCloseable {
+    private class LocalServer(
+        private val dynamicRoutes: ((path: String, attempt: Int) -> ByteArray?)? = null,
+        private val routesFor: (String) -> Map<String, ByteArray>,
+    ) : AutoCloseable {
         private val pool = Executors.newFixedThreadPool(8)
         private val server: HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val baseUrl: String = "http://127.0.0.1:${server.address.port}"
         private val routes: Map<String, ByteArray> = routesFor(baseUrl)
+        private val attempts = java.util.concurrent.ConcurrentHashMap<String, Int>()
         val requested: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
 
         init {
@@ -69,7 +73,8 @@ class InstanceRepairTest {
                 val path = exchange.requestURI.path
                 requested.add(path)
                 try {
-                    val body = routes[path]
+                    val attempt = attempts.merge(path, 1, Int::plus) ?: 1
+                    val body = dynamicRoutes?.invoke(path, attempt) ?: routes[path]
                     if (body == null) {
                         val miss = "not found".toByteArray(Charsets.UTF_8)
                         exchange.sendResponseHeaders(404, miss.size.toLong())
@@ -541,6 +546,194 @@ class InstanceRepairTest {
             assertEquals(1f, all.last().fraction)
             assertFalse(File(versionDir, "$forgeId.json").exists())
         } finally {
+            deleteTree(root)
+        }
+    }
+
+    @Test
+    fun `json_missing_with_all_other_files_present_repairs_only_json_and_leaves_settings_and_player_data_untouched`() = runBlocking {
+        val root = tempDir()
+        val game = File(root, "game").apply { mkdirs() }
+        val gameDir = game.toFsPath()
+        val client = bytes(5000, 21)
+        val lib = bytes(6000, 22)
+        val empty = "{}".toByteArray(Charsets.UTF_8)
+        val server = LocalServer { base -> routesForVersion(base, "26.4", client, lib, empty) }
+        try {
+            val versionDir = File(game, "versions/26.4").apply { mkdirs() }
+            writeFile(File(versionDir, "26.4.jar"), client)
+            writeFile(File(game, "libraries/probe/lib/1.0/lib-1.0.jar"), lib)
+            writeFile(File(game, "assets/indexes/empty.json"), empty)
+
+            val protectedFiles = linkedMapOf(
+                File(game, "platypus/settings.json") to "custom-settings-content".toByteArray(Charsets.UTF_8),
+                File(game, "platypus/settings.json.bak") to "custom-settings-bak".toByteArray(Charsets.UTF_8),
+                File(game, "platypus/instances.json") to "custom-instances".toByteArray(Charsets.UTF_8),
+                File(game, "platypus/accounts.json") to "custom-accounts".toByteArray(Charsets.UTF_8),
+                File(game, "platypus/launch-history.json") to "custom-launch-history".toByteArray(Charsets.UTF_8),
+                File(game, "platypus/servers.json") to "custom-servers".toByteArray(Charsets.UTF_8),
+                File(game, "platypus/manifest-cache.json") to "custom-manifest-cache".toByteArray(Charsets.UTF_8),
+                File(versionDir, "options.txt") to "lang:zh_cn\nfov:0.5".toByteArray(Charsets.UTF_8),
+                File(versionDir, "saves/w1/level.dat") to "save-world".toByteArray(Charsets.UTF_8),
+                File(versionDir, "mods/a.jar") to "mod-bytes".toByteArray(Charsets.UTF_8),
+                File(versionDir, "resourcepacks/p.zip") to "pack-bytes".toByteArray(Charsets.UTF_8),
+                File(versionDir, "launcher_profiles.json") to "custom-profiles".toByteArray(Charsets.UTF_8),
+                File(game, "launcher_profiles.json") to "root-profiles".toByteArray(Charsets.UTF_8),
+            )
+            protectedFiles.forEach { (file, body) -> writeFile(file, body) }
+
+            val inst = instance(game, "26.4")
+            val diag = InstanceRepair.diagnose(gameDir, inst)
+            assertEquals(listOf(InstanceIssueKind.VERSION_JSON_MISSING), diag.issues.map { it.kind }, "${diag.issues}")
+
+            val mf = manifest("26.4" to "${server.baseUrl}/26.4.json")
+            val events = java.util.Collections.synchronizedList(mutableListOf<RepairProgress>())
+            val result = InstanceRepair.repair(
+                gameDir = gameDir,
+                instance = inst,
+                preferences = DownloadPreferences(source = DownloadSource.AUTO),
+                manifest = mf,
+                manifestCacheFile = File(game, "platypus/manifest-cache.json").toFsPath(),
+                onProgress = { events += it },
+            )
+            assertTrue(result is Outcome.Ok, "修复应成功：$result")
+            val report = (result as Outcome.Ok).value
+            assertTrue(report.ok, "剩余：${report.remaining}")
+            assertEquals(listOf("26.4"), report.restoredVersions)
+            val jsonFile = File(versionDir, "26.4.json")
+            assertTrue(jsonFile.isFile, "应写回版本 json")
+            assertEquals("26.4", parseVersionJson(jsonFile.readText(Charsets.UTF_8)).id)
+            assertEquals(listOf("/26.4.json"), server.requested.toList(), "只应拉取缺失的版本 json")
+            assertTrue(client.contentEquals(File(versionDir, "26.4.jar").readBytes()), "已有 jar 不应重下")
+            assertTrue(lib.contentEquals(File(game, "libraries/probe/lib/1.0/lib-1.0.jar").readBytes()), "已有库不应重下")
+            assertTrue(empty.contentEquals(File(game, "assets/indexes/empty.json").readBytes()), "已有资源索引不应重下")
+            protectedFiles.forEach { (file, body) ->
+                assertTrue(file.isFile, "受保护文件不应被删除：${file.path}")
+                assertTrue(body.contentEquals(file.readBytes()), "受保护文件不应被改写：${file.path}")
+            }
+            listOf("versions", "assets", "libraries").forEach { name ->
+                assertFalse(File(versionDir, name).exists(), "实例版本目录下不应出现嵌套的 $name：${File(versionDir, name).path}")
+            }
+            assertTrue(InstanceRepair.diagnose(gameDir, inst).healthy, "修复后应健康")
+            val stages = events.toList().map { it.stage }
+            assertEquals(RepairStage.DIAGNOSING, stages.first())
+            assertEquals(RepairStage.DONE, stages.last())
+            assertTrue(RepairStage.FIXING in stages, "单文件写回应报 FIXING：$stages")
+            assertTrue(RepairStage.VERIFYING in stages, "应报 VERIFYING：$stages")
+        } finally {
+            server.close()
+            deleteTree(root)
+        }
+    }
+
+    @Test
+    fun `single_file_json_fetch_returning_empty_falls_back_to_full_plan_restore`() = runBlocking {
+        val root = tempDir()
+        val game = File(root, "game").apply { mkdirs() }
+        val gameDir = game.toFsPath()
+        val client = bytes(5000, 23)
+        val lib = bytes(6000, 24)
+        val empty = "{}".toByteArray(Charsets.UTF_8)
+        val server = LocalServer(
+            routesFor = { base -> routesForVersion(base, "26.4", client, lib, empty) },
+            dynamicRoutes = { path, attempt ->
+                if (path == "/26.4.json" && attempt == 1) ByteArray(0) else null
+            },
+        )
+        try {
+            val versionDir = File(game, "versions/26.4").apply { mkdirs() }
+            val guarded = linkedMapOf(
+                File(game, "platypus/settings.json") to "fallback-settings".toByteArray(Charsets.UTF_8),
+                File(game, "platypus/instances.json") to "fallback-instances".toByteArray(Charsets.UTF_8),
+                File(versionDir, "options.txt") to "fallback-options".toByteArray(Charsets.UTF_8),
+                File(versionDir, "saves/w1/level.dat") to "fallback-save".toByteArray(Charsets.UTF_8),
+            )
+            guarded.forEach { (file, body) -> writeFile(file, body) }
+            val inst = instance(game, "26.4")
+            val mf = manifest("26.4" to "${server.baseUrl}/26.4.json")
+            val result = InstanceRepair.repair(
+                gameDir = gameDir,
+                instance = inst,
+                preferences = DownloadPreferences(source = DownloadSource.AUTO),
+                manifest = mf,
+            )
+            assertTrue(result is Outcome.Ok, "修复应成功：$result")
+            val report = (result as Outcome.Ok).value
+            assertTrue(report.ok, "剩余：${report.remaining}")
+            assertEquals(listOf("26.4"), report.restoredVersions)
+            assertEquals(2, server.requested.count { it == "/26.4.json" }, "单文件空返回后整版兜底应再取一次 json：${server.requested}")
+            assertTrue(server.requested.contains("/client-26.4.jar"), "整版兜底应补回 jar：${server.requested}")
+            assertTrue(server.requested.contains("/lib.jar"), "整版兜底应补回库：${server.requested}")
+            assertTrue(server.requested.contains("/assets/empty.json"), "整版兜底应补回资源索引：${server.requested}")
+            assertTrue(File(versionDir, "26.4.json").isFile)
+            assertEquals("26.4", parseVersionJson(File(versionDir, "26.4.json").readText(Charsets.UTF_8)).id)
+            assertTrue(client.contentEquals(File(versionDir, "26.4.jar").readBytes()))
+            assertTrue(lib.contentEquals(File(game, "libraries/probe/lib/1.0/lib-1.0.jar").readBytes()))
+            assertTrue(empty.contentEquals(File(game, "assets/indexes/empty.json").readBytes()))
+            guarded.forEach { (file, body) ->
+                assertTrue(file.isFile, "受保护文件不应被删除：${file.path}")
+                assertTrue(body.contentEquals(file.readBytes()), "受保护文件不应被改写：${file.path}")
+            }
+            listOf("versions", "assets", "libraries").forEach { name ->
+                assertFalse(File(versionDir, name).exists(), "整版兜底不应在实例版本目录下建嵌套 $name：${File(versionDir, name).path}")
+            }
+            assertTrue(InstanceRepair.diagnose(gameDir, inst).healthy, "修复后应健康")
+        } finally {
+            server.close()
+            deleteTree(root)
+        }
+    }
+
+    @Test
+    fun `unreadable_json_is_preserved_as_broken_and_single_file_repair_replaces_it`() = runBlocking {
+        val root = tempDir()
+        val game = File(root, "game").apply { mkdirs() }
+        val gameDir = game.toFsPath()
+        val client = bytes(5000, 25)
+        val lib = bytes(6000, 26)
+        val empty = "{}".toByteArray(Charsets.UTF_8)
+        val server = LocalServer { base -> routesForVersion(base, "26.4", client, lib, empty) }
+        try {
+            val versionDir = File(game, "versions/26.4").apply { mkdirs() }
+            writeFile(File(versionDir, "26.4.jar"), client)
+            writeFile(File(game, "libraries/probe/lib/1.0/lib-1.0.jar"), lib)
+            writeFile(File(game, "assets/indexes/empty.json"), empty)
+            val brokenBytes = "{not valid version json".toByteArray(Charsets.UTF_8)
+            writeFile(File(versionDir, "26.4.json"), brokenBytes)
+            val inst = instance(game, "26.4")
+            val diag = InstanceRepair.diagnose(gameDir, inst)
+            assertEquals(InstanceIssueKind.VERSION_JSON_UNREADABLE, diag.issues.single().kind, "${diag.issues}")
+            val mf = manifest("26.4" to "${server.baseUrl}/26.4.json")
+            val result = InstanceRepair.repair(
+                gameDir = gameDir,
+                instance = inst,
+                preferences = DownloadPreferences(source = DownloadSource.AUTO),
+                manifest = mf,
+            )
+            assertTrue(result is Outcome.Ok, "修复应成功：$result")
+            val report = (result as Outcome.Ok).value
+            assertTrue(report.ok, "剩余：${report.remaining}")
+            assertEquals(listOf("/26.4.json"), server.requested.toList())
+            val broken = File(versionDir, "26.4.json.broken")
+            assertTrue(broken.isFile, "坏 json 应保留为 .broken")
+            assertTrue(brokenBytes.contentEquals(broken.readBytes()), "坏 json 原文应完整保留")
+            assertEquals("26.4", parseVersionJson(File(versionDir, "26.4.json").readText(Charsets.UTF_8)).id)
+            assertTrue(InstanceRepair.diagnose(gameDir, inst).healthy, "修复后应健康")
+
+            // 再坏一次：已存在的 .broken 不能被新的坏文件覆盖。
+            writeFile(File(versionDir, "26.4.json"), "{second bad json".toByteArray(Charsets.UTF_8))
+            val second = InstanceRepair.repair(
+                gameDir = gameDir,
+                instance = inst,
+                preferences = DownloadPreferences(source = DownloadSource.AUTO),
+                manifest = mf,
+            )
+            assertTrue(second is Outcome.Ok, "第二次修复应成功：$second")
+            assertTrue((second as Outcome.Ok).value.ok, "第二次修复后应无剩余：${second.value.remaining}")
+            assertTrue(brokenBytes.contentEquals(broken.readBytes()), "已有 .broken 不应被覆盖")
+            assertEquals("26.4", parseVersionJson(File(versionDir, "26.4.json").readText(Charsets.UTF_8)).id)
+        } finally {
+            server.close()
             deleteTree(root)
         }
     }

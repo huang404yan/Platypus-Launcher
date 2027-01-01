@@ -343,11 +343,9 @@ object InstanceRepair {
             var cachedManifest: VersionManifest? = manifest
             suspend fun manifestNow(): VersionManifest {
                 cachedManifest?.let { return it }
+                // 修复不能写 manifest-cache.json：这里只读缓存兜底，不复用会写缓存的 loadManifestDetailed。
                 val loaded = if (manifestCacheFile != null) {
-                    VanillaInstaller.loadManifestDetailed(
-                        cacheFile = manifestCacheFile,
-                        preferences = preferences,
-                    ).manifest
+                    loadManifestReadOnly(manifestCacheFile, preferences)
                 } else {
                     VanillaInstaller.loadManifest(preferences = preferences)
                 }
@@ -355,14 +353,31 @@ object InstanceRepair {
                 return loaded
             }
 
+            val ownJsonIssue = if (isVanillaLike(instance.loader) && instance.gameVersion.trim() == versionId) {
+                initial.issues.firstOrNull {
+                    it.versionId == versionId &&
+                        (it.kind == InstanceIssueKind.VERSION_JSON_MISSING ||
+                            it.kind == InstanceIssueKind.VERSION_JSON_UNREADABLE)
+                }
+            } else {
+                null
+            }
             val vanillaRestoreIds = LinkedHashSet<String>()
             var loaderReinstall = false
             for (issue in initial.issues) {
                 when (issue.kind) {
-                    InstanceIssueKind.VERSION_DIR_MISSING,
+                    InstanceIssueKind.VERSION_DIR_MISSING -> {
+                        if (isVanillaLike(instance.loader)) {
+                            vanillaRestoreIds += versionId
+                        } else {
+                            loaderReinstall = true
+                        }
+                    }
                     InstanceIssueKind.VERSION_JSON_MISSING,
                     InstanceIssueKind.VERSION_JSON_UNREADABLE -> {
-                        if (isVanillaLike(instance.loader)) {
+                        if (issue == ownJsonIssue) {
+                            // 原版实例只缺自身 json：下面优先走单文件修复。
+                        } else if (isVanillaLike(instance.loader)) {
                             vanillaRestoreIds += versionId
                         } else {
                             loaderReinstall = true
@@ -393,6 +408,26 @@ object InstanceRepair {
                     }
                 ) {
                     vanillaRestoreIds += baseVersion
+                }
+            }
+
+            if (ownJsonIssue != null) {
+                val singleFileOk = tryRestoreVersionJsonOnly(
+                    gameDir = gameDir,
+                    instance = instance,
+                    versionId = versionId,
+                    versionDir = versionDir,
+                    issue = ownJsonIssue,
+                    strings = strings,
+                    preferences = preferences,
+                    manifest = { manifestNow() },
+                    effectiveJava = effectiveJava,
+                    onProgress = onProgress,
+                )
+                if (singleFileOk) {
+                    restored += versionId
+                } else {
+                    vanillaRestoreIds += versionId
                 }
             }
 
@@ -452,6 +487,67 @@ object InstanceRepair {
                     cause = e,
                 ),
             )
+        }
+    }
+
+    private suspend fun loadManifestReadOnly(
+        cacheFile: FsPath,
+        preferences: DownloadPreferences,
+    ): VersionManifest =
+        try {
+            VanillaInstaller.loadManifest(preferences = preferences)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            VersionManifestCache.read(cacheFile)?.manifest ?: throw e
+        }
+
+    /**
+     * 原版实例只缺自身 json 时的最小修复：只拉并写回 versions/<id>/<id>.json，
+     * 失败返回 false 由调用方退回整版恢复；不碰任何玩家数据或设置文件。
+     */
+    private suspend fun tryRestoreVersionJsonOnly(
+        gameDir: FsPath,
+        instance: Instance,
+        versionId: String,
+        versionDir: FsPath,
+        issue: InstanceIssue,
+        strings: UiStrings,
+        preferences: DownloadPreferences,
+        manifest: suspend () -> VersionManifest,
+        effectiveJava: String?,
+        onProgress: (RepairProgress) -> Unit,
+    ): Boolean {
+        reportRepairProgress(onProgress, RepairProgress(RepairStage.PLANNING))
+        reportRepairProgress(onProgress, RepairProgress(RepairStage.DOWNLOADING))
+        val jsonText = try {
+            VanillaInstaller.loadVersionJson(versionId, manifest(), strings, preferences)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return false
+        }
+        if (jsonText.isBlank() || parseJsonOrNull(jsonText) == null) return false
+        reportRepairProgress(onProgress, RepairProgress(RepairStage.FIXING))
+        return try {
+            val ownJsonPath = VersionResolver.jsonFile(gameDir, versionId)
+            if (issue.kind == InstanceIssueKind.VERSION_JSON_UNREADABLE && LocalFiles.isFile(ownJsonPath)) {
+                val brokenPath = versionDir.child(versionId + ".json.broken")
+                if (!LocalFiles.exists(brokenPath)) {
+                    if (LocalFiles.copy(ownJsonPath, brokenPath) !is Outcome.Ok) return false
+                }
+            }
+            if (VersionJsonWriter.write(gameDir, versionId, jsonText, strings) !is Outcome.Ok) return false
+            val after = diagnose(gameDir, instance, strings, effectiveJava)
+            after.issues.none {
+                it.versionId == versionId &&
+                    (it.kind == InstanceIssueKind.VERSION_JSON_MISSING ||
+                        it.kind == InstanceIssueKind.VERSION_JSON_UNREADABLE)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
         }
     }
 
