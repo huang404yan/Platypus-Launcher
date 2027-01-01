@@ -9,6 +9,10 @@ import io.github.huang404yan.platypus.core.engine.i18n.UiStrings
 import io.github.huang404yan.platypus.core.engine.i18n.UiStringsZhCn
 import io.github.huang404yan.platypus.core.platform.fs.LocalFiles
 import io.github.huang404yan.platypus.core.platform.fs.PathCompare
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -42,8 +46,9 @@ enum class DeletionRefusal {
  * @param versionDir 目标目录的绝对路径（已 canonical 化，避免 ../ 之类的花招）
  * @param refusal 不能删的原因；null 表示可以删
  * @param refusalReason 给界面直接显示的中文原因
- * @param fileCount 目录下普通文件个数（不含目录本身）
- * @param totalBytes 目录下所有普通文件的字节数
+ * @param fileCount 目录下普通文件个数（不含目录本身；带加载器时把 [DeletionPlan.loaderArtifactDirs]
+ *   里那些目录的文件也计进去，确认框显示的就是真正会删掉的数字）
+ * @param totalBytes 目录下所有普通文件的字节数（口径同 [DeletionPlan.fileCount]）
  * @param savesFileCount / savesBytes 存档目录单独统计一份，界面要显示「保留的存档有多大」
  * @param sharedWith 共用同一目录的其他实例（id + 目录），只在不共用时为空
  */
@@ -61,6 +66,15 @@ data class DeletionPlan(
     val savesBytes: Long = 0L,
     val hasResourcePacks: Boolean = false,
     val sharedWith: List<String> = emptyList(),
+    /**
+     * 随本次删除一并清掉的加载器产物目录（主版本 json 的 inheritsFrom 指向的原版目录）。
+     *
+     * 装加载器必然把原版目录建出来（Forge/NeoForge 的 installer 拿它当父版本），
+     * 只删带加载器那条会留下这条原版目录，下次扫描它就变成一条新的「原版实例」，
+     * 用户得再删一次。收进来的判据见 [InstanceDeleter.loaderArtifactDirs]：
+     * 真的只是加载器顺带建出来的才收，里面有用户数据或被别处共用的一律不收。
+     */
+    val loaderArtifactDirs: List<FsPath> = emptyList(),
 ) {
     /** 能不能删；界面据此禁用「删除」按钮。 */
     val deletable: Boolean get() = refusal == null
@@ -190,6 +204,13 @@ object InstanceDeleter {
         val saves = if (LocalFiles.isDirectory(savesDir)) measure(savesDir) else 0 to 0L
 
         val refusal = if (others.isEmpty()) null else DeletionRefusal.SHARED_BY_INSTANCES
+        // 带加载器的实例把 inheritsFrom 指向的原版目录一并算进删除计划（判据见
+        // [loaderArtifactDirs]）：删了 Forge 留下一条原版实例要再删一次，是走查点名的问题。
+        val artifacts = if (others.isEmpty()) loaderArtifactDirs(gameRoot, id, dir, records) else emptyList()
+        val artifactStats = artifacts.fold(0 to 0L) { acc, artifactDir ->
+            val measured = measure(artifactDir)
+            (acc.first + measured.first) to (acc.second + measured.second)
+        }
         return DeletionPlan(
             gameRoot = gameRoot,
             instanceId = id,
@@ -197,14 +218,15 @@ object InstanceDeleter {
             refusal = refusal,
             refusalReason = if (others.isEmpty()) "" else
                 strings.instanceDeleteShared(others.size, others),
-            fileCount = files.first,
-            totalBytes = files.second,
+            fileCount = files.first + artifactStats.first,
+            totalBytes = files.second + artifactStats.second,
             hasMods = LocalFiles.isDirectory(dir.child("mods")),
             hasSaves = LocalFiles.isDirectory(savesDir),
             savesFileCount = saves.first,
             savesBytes = saves.second,
             hasResourcePacks = LocalFiles.isDirectory(dir.child("resourcepacks")),
             sharedWith = others,
+            loaderArtifactDirs = artifacts,
         )
     }
 
@@ -306,14 +328,40 @@ object InstanceDeleter {
             )
         }
 
+        // ⑤ 加载器产物（inheritsFrom 指向的原版目录）一并清掉：留着会被扫描成一条新的
+        //    「原版实例」，用户得再删一次。inspect 已确认这些目录里没有存档/模组、没有
+        //    别的登记或版本继承它们。删失败不回滚 —— 主目录已经删净，为它回滚只会更乱；
+        //    把卡住的路径报给用户，剩下的残留他自己能看见、能再删。
+        var artifactFiles = 0
+        var artifactBytes = 0L
+        var artifactFailure: DeleteFailure? = null
+        for (artifactDir in plan.loaderArtifactDirs) {
+            val artifactRenamed = LocalFiles.parsePath(
+                artifactDir.parent?.text.orEmpty() + "/" + artifactDir.name + ".deleting-" + stamp,
+            )
+            if (safeRename(artifactDir, artifactRenamed) !is Outcome.Ok) {
+                artifactFailure = DeleteFailure(artifactDir.text, strings.instanceDeleteRenameFailed())
+                break
+            }
+            val artifactStats = deleteTree(artifactRenamed, strings)
+            artifactFiles += artifactStats.files
+            artifactBytes += artifactStats.bytes
+            if (artifactStats.failures.isNotEmpty() || LocalFiles.exists(artifactRenamed)) {
+                artifactFailure = artifactStats.failures.firstOrNull()
+                    ?: DeleteFailure(artifactRenamed.text, strings.instanceDeleteDirStillThere())
+                break
+            }
+        }
+
         return DeleteOutcome(
-            ok = true,
+            ok = artifactFailure == null,
             instanceId = plan.instanceId,
             versionDir = dir,
-            deletedFiles = stats.files,
-            freedBytes = stats.bytes,
+            deletedFiles = stats.files + artifactFiles,
+            freedBytes = stats.bytes + artifactBytes,
             savesKept = savesMovedTo != null,
             savesMovedTo = savesMovedTo,
+            failure = artifactFailure,
         )
     }
 
@@ -380,6 +428,65 @@ object InstanceDeleter {
     internal fun isInside(child: FsPath, parent: FsPath): Boolean = PathCompare.isInside(child, parent)
 
     private fun canonical(f: FsPath): FsPath = PathCompare.resolve(f)
+
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    /**
+     * 找出随这次删除一并清掉的加载器产物目录：主版本 json 的 inheritsFrom 指向的原版目录。
+     *
+     * 装 Forge/NeoForge 时官方 installer 必然把原版目录建出来（Fabric/Quilt/OptiFine 也写
+     * inheritsFrom 指回它），删掉带加载器那条会留下这条原版目录，下次扫描它就变成一条
+     * 新的「原版实例」，用户得再删一次。只收「真的只是加载器顺带建出来的」目录，
+     * 下面四条判据有一条不满足就整个不收 —— 宁可留着让用户手动删，也不误删：
+     * ① 自己是纯原版（json 没有 inheritsFrom，id 也认不出加载器）；
+     * ② 里面没有 saves/、mods/、resourcepacks/（有用户数据的不动）；
+     * ③ 没有别的登记指着它（那是用户自己下过的原版实例，登记还在）；
+     * ④ 盘上没有别的版本继承它（Forge 叠 OptiFine 时先删会把另一条弄残）。
+     */
+    private fun loaderArtifactDirs(
+        gameRoot: FsPath,
+        instanceId: String,
+        dir: FsPath,
+        records: List<Instance>,
+    ): List<FsPath> {
+        val versionsRoot = gameRoot.child("versions")
+        val inherits = inheritsFromOf(dir, instanceId) ?: return emptyList()
+        if (inherits.equals(instanceId, ignoreCase = true)) return emptyList()
+        val base = versionsRoot.child(inherits)
+        if (!LocalFiles.isDirectory(base) || !isInside(base, versionsRoot)) return emptyList()
+        val baseJson = readJsonObject(base.child(inherits + ".json")) ?: return emptyList()
+        if (hasInheritsFrom(baseJson)) return emptyList()
+        if (InstanceScanner.detectLoader(inherits).first != LoaderKind.VANILLA) return emptyList()
+        for (userDir in listOf("saves", "mods", "resourcepacks")) {
+            if (LocalFiles.isDirectory(base.child(userDir))) return emptyList()
+        }
+        if (records.any { it.id != instanceId && samePath(LocalFiles.parsePath(it.directory), base) }) {
+            return emptyList()
+        }
+        val otherInheritor = LocalFiles.childrenOrEmpty(versionsRoot)
+            .filter { LocalFiles.isDirectory(it) && !it.name.equals(instanceId, ignoreCase = true) }
+            .any { sibling ->
+                readJsonObject(sibling.child(sibling.name + ".json"))
+                    ?.let { hasInheritsFrom(it, inherits) } == true
+            }
+        if (otherInheritor) return emptyList()
+        return listOf(base)
+    }
+
+    private fun readJsonObject(file: FsPath): JsonObject? =
+        (LocalFiles.readText(file) as? Outcome.Ok)?.value?.let { text ->
+            runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
+        }
+
+    private fun inheritsFromOf(dir: FsPath, id: String): String? =
+        readJsonObject(dir.child(id + ".json"))?.let { element ->
+            (element["inheritsFrom"] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
+        }
+
+    private fun hasInheritsFrom(element: JsonObject, target: String? = null): Boolean {
+        val value = (element["inheritsFrom"] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() } ?: return false
+        return target == null || value.equals(target, ignoreCase = true)
+    }
 
     /** 改名；目标已存在时先加序号，避免 Windows 上改名直接失败。 */
     private fun safeRename(from: FsPath, to: FsPath): Outcome<FsPath> = LocalFiles.rename(from, to)

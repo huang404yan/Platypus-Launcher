@@ -1677,6 +1677,15 @@ private fun DeleteConfirmDialog(
                     if (plan.hasMods) {
                         Text(strings[UiText.INSTANCE_DELETE_MODS], style = MaterialTheme.typography.bodySmall)
                     }
+                    if (plan.loaderArtifactDirs.isNotEmpty()) {
+                        Text(
+                            strings.deleteLoaderArtifactsLine(
+                                plan.loaderArtifactDirs.size,
+                                plan.loaderArtifactDirs.joinToString(strings.listSeparator()) { it.name },
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                     Text(
                         strings.deleteRenameNote(plan.versionDir.name),
                         style = MaterialTheme.typography.bodySmall,

@@ -826,6 +826,15 @@ internal fun InstanceDetailPanel(
                         if (plan.hasMods) {
                             Text(strings[UiText.DETAIL_HAS_MODS], style = MaterialTheme.typography.bodySmall)
                         }
+                        if (plan.loaderArtifactDirs.isNotEmpty()) {
+                            Text(
+                                strings.deleteLoaderArtifactsLine(
+                                    plan.loaderArtifactDirs.size,
+                                    plan.loaderArtifactDirs.joinToString(strings.listSeparator()) { it.name },
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                         Text(
                             strings.deleteRenameNote(plan.versionDir.name),
                             style = MaterialTheme.typography.bodySmall,
@@ -1184,6 +1193,17 @@ internal fun InstanceDetailPanel(
                                 OutlinedButton(onClick = { backupInstance() }, enabled = !saving) {
                                     Text(strings[UiText.DETAIL_BACKUP_INSTANCE])
                                 }
+                                // 「删除文件…」与实例卡上是同一个动作、同一个确认框
+                                // （InstanceDeleter.inspect → 确认 → delete）。简洁模式左列没有
+                                // 「高级」节，那张删除卡整个看不见 —— 总览这里必须有这条入口，
+                                // 否则详情页在默认界面模式下等于没有删除按钮（2027-01 走查反馈）。
+                                OutlinedButton(
+                                    onClick = { prepareDeleteInstance() },
+                                    enabled = !saving && !deletingInstance,
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.error,
+                                    ),
+                                ) { Text(strings[UiText.INSTANCE_CARD_DELETE]) }
                             }
                         }
                         // 认出来却装不了的加载器（现在只有 LiteLoader）单独一张卡。

@@ -288,6 +288,92 @@ class InstanceDeleterTest {
         assertEquals("1.50 GB", formatBytes((1.5 * 1024 * 1024 * 1024).toLong()))
     }
 
+    /** 造一个带 inheritsFrom 的加载器版本目录。 */
+    private fun makeLoaderVersion(root: FsPath, id: String, inheritsFrom: String): FsPath {
+        val dir = root.child("versions").child(id)
+        LocalFiles.makeDirs(dir)
+        LocalFiles.writeText(dir.child(id + ".json"), """{ "id": "$id", "inheritsFrom": "$inheritsFrom" }""")
+        LocalFiles.writeBytes(dir.child("client.jar"), ByteArray(32) { 7 })
+        return dir
+    }
+
+    @Test
+    fun `删带加载器的实例把 inheritsFrom 指向的原版目录一并删净`() {
+        val root = tempRoot()
+        val forgeDir = makeLoaderVersion(root, "1.20.1-forge-47.2.0", "1.20.1")
+        val baseDir = root.child("versions").child("1.20.1")
+        LocalFiles.makeDirs(baseDir)
+        LocalFiles.writeText(baseDir.child("1.20.1.json"), """{ "id": "1.20.1" }""")
+        LocalFiles.writeBytes(baseDir.child("1.20.1.jar"), ByteArray(16) { 3 })
+
+        val plan = InstanceDeleter.inspect(root, "1.20.1-forge-47.2.0")
+
+        assertTrue(plan.deletable, plan.refusalReason)
+        assertEquals(listOf("1.20.1"), plan.loaderArtifactDirs.map { it.name })
+        assertEquals(4, plan.fileCount, "加载器 2 个文件 + 原版目录 2 个文件")
+
+        val outcome = InstanceDeleter.delete(plan)
+
+        assertTrue(outcome.ok, outcome.summary())
+        assertEquals(4, outcome.deletedFiles)
+        assertFalse(LocalFiles.isDirectory(forgeDir))
+        assertFalse(LocalFiles.isDirectory(baseDir), "inheritsFrom 指向的原版目录要一并删净，不能再扫成原版实例")
+    }
+
+    @Test
+    fun `原版目录里有存档时不连带删`() {
+        val root = tempRoot()
+        val forgeDir = makeLoaderVersion(root, "1.20.1-forge-47.2.0", "1.20.1")
+        val baseDir = root.child("versions").child("1.20.1")
+        LocalFiles.makeDirs(baseDir.child("saves").child("world"))
+        LocalFiles.writeText(baseDir.child("1.20.1.json"), """{ "id": "1.20.1" }""")
+
+        val plan = InstanceDeleter.inspect(root, "1.20.1-forge-47.2.0")
+
+        assertTrue(plan.loaderArtifactDirs.isEmpty(), "有用户存档的原版目录不能连带删：" + plan.loaderArtifactDirs)
+        val outcome = InstanceDeleter.delete(plan)
+        assertTrue(outcome.ok, outcome.summary())
+        assertTrue(LocalFiles.isDirectory(baseDir), "带存档的原版目录要原样留着")
+        assertFalse(LocalFiles.isDirectory(forgeDir))
+    }
+
+    @Test
+    fun `原版目录被别的登记指着或被别的版本继承时不连带删`() {
+        val shared = tempRoot()
+        val sharedForge = makeLoaderVersion(shared, "1.20.1-forge-47.2.0", "1.20.1")
+        val baseDir = shared.child("versions").child("1.20.1")
+        LocalFiles.makeDirs(baseDir)
+        LocalFiles.writeText(baseDir.child("1.20.1.json"), """{ "id": "1.20.1" }""")
+
+        val sharedPlan = InstanceDeleter.inspect(
+            shared,
+            "1.20.1-forge-47.2.0",
+            knownInstances = listOf(
+                Instance(id = "vanilla", name = "原版", gameVersion = "1.20.1", directory = baseDir.text),
+            ),
+        )
+        assertTrue(sharedPlan.loaderArtifactDirs.isEmpty(), "另一条登记指着它，那是用户自己的原版实例")
+        val sharedOutcome = InstanceDeleter.delete(sharedPlan)
+        assertTrue(sharedOutcome.ok, sharedOutcome.summary())
+        assertTrue(LocalFiles.isDirectory(baseDir))
+        assertFalse(LocalFiles.isDirectory(PathCompare.resolve(sharedForge)))
+
+        val stacked = tempRoot()
+        val stackedForge = makeLoaderVersion(stacked, "1.20.1-forge-47.2.0", "1.20.1")
+        val stackedBase = stacked.child("versions").child("1.20.1")
+        LocalFiles.makeDirs(stackedBase)
+        LocalFiles.writeText(stackedBase.child("1.20.1.json"), """{ "id": "1.20.1" }""")
+        makeLoaderVersion(stacked, "1.20.1-OptiFine_HD_U_I6", "1.20.1")
+
+        val stackedPlan = InstanceDeleter.inspect(stacked, "1.20.1-forge-47.2.0")
+
+        assertTrue(stackedPlan.loaderArtifactDirs.isEmpty(), "还有别的版本继承它，先删会把 OptiFine 弄残")
+        val stackedOutcome = InstanceDeleter.delete(stackedPlan)
+        assertTrue(stackedOutcome.ok, stackedOutcome.summary())
+        assertTrue(LocalFiles.isDirectory(stackedBase))
+        assertFalse(LocalFiles.isDirectory(PathCompare.resolve(stackedForge)))
+    }
+
     /** 直接落一份 instances.json，字段与 JsonInstanceRepository 写出来的一致。 */
     private fun writeIndex(index: FsPath, instances: List<Instance>) {
         LocalFiles.makeDirs(index.parent ?: index)

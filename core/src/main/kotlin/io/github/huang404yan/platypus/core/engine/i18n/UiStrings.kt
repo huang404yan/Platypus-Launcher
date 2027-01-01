@@ -198,6 +198,9 @@ interface UiStrings {
     /** 实例详情 · 删实例确认框里「先改名再删、失败改回原名」那段。 */
     fun deleteRenameNote(versionDirName: String): String
 
+    /** 删实例确认框里「带加载器装的实例连原版目录一起删」那一行；names 已按语种拼好分隔符。 */
+    fun deleteLoaderArtifactsLine(count: Int, names: String): String
+
     /** 实例详情 · 资源包 / 光影列表的标题行：「资源包 · 3 个」。 */
     fun packListHeader(title: String, count: Int): String
 
@@ -8700,6 +8703,9 @@ object UiStringsZhCn : UiStrings {
     override fun deleteRenameNote(versionDirName: String): String =
         "文件会先改名为 " + versionDirName + ".deleting-<时间戳> 再逐个删除；" +
             "中途失败会自动改回原名。删完这条登记也一并从列表里移除。"
+
+    override fun deleteLoaderArtifactsLine(count: Int, names: String): String =
+        "这个实例是带加载器装的，它依赖的原版目录也会一并删掉，一次删净：" + names
 
     override fun packListHeader(title: String, count: Int): String = title + " · " + count + " 个"
 
@@ -19245,6 +19251,10 @@ object UiStringsEnUs : UiStrings {
     override fun deleteRenameNote(versionDirName: String): String =
         "The folder is first renamed to " + versionDirName + ".deleting-<timestamp> and then removed file by file; " +
             "any failure along the way renames it back. Once it is gone, this entry is dropped from the list too."
+
+    override fun deleteLoaderArtifactsLine(count: Int, names: String): String =
+        "This instance was installed with a loader; its parent vanilla folder will be removed with it, " +
+            "in one go: " + names
 
     override fun packListHeader(title: String, count: Int): String =
         title + " · " + countOf(count, "file")
