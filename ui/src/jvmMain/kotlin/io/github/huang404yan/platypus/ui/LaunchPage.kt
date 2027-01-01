@@ -2779,13 +2779,9 @@ private fun LaunchSidePanel(
                 notice = onSideNotice,
                 msLogin = msLogin,
             )
-            IdentityBadge(
-                tab = when {
-                    activeAccount == null -> IDENTITY_OFFLINE
-                    activeAccount.isYggdrasil -> IDENTITY_AUTH
-                    else -> IDENTITY_MS
-                },
-            )
+            // 图示说明跟当前查看的账号类型标签走，不跟「当前实际使用的身份」走：
+            // 否则切到正版/第三方标签但还没选账号时，图示仍写「离线模式」，像点错了。
+            IdentityBadge(tab = identityTab)
             if (!canLaunch && blockedHint.isNotBlank() && !busy) {
                 SectionHint(blockedHint, error = true)
             }
